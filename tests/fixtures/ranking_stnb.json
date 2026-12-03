@@ -1,0 +1,55 @@
+{
+  "view": "stnb",
+  "order": "total",
+  "nf": false,
+  "cursor": 1,
+  "nextCursor": 2,
+  "hasMore": true,
+  "total": 5624,
+  "size": 20,
+  "generatedAt": 1796328395,
+  "den": {
+    "beg": 473.7,
+    "int": 302.1,
+    "exp": 252.7
+  },
+  "totalDen": 1028.5,
+  "rows": [
+    {
+      "rank": 1,
+      "id": 18290,
+      "name": "鞠泽恩",
+      "englishName": "Ju Ze En",
+      "sex": 1,
+      "title": "总司令",
+      "beg": 473.7,
+      "int": 302.1,
+      "exp": 252.7,
+      "total": 1028.5,
+      "best": {
+        "beg": {
+          "vid": 317006,
+          "timeMs": 900,
+          "nf": false,
+          "ct": 1737978486
+        },
+        "int": {
+          "vid": 280993,
+          "timeMs": 7780,
+          "nf": false,
+          "ct": 1685703959
+        },
+        "exp": {
+          "vid": 343058,
+          "timeMs": 28040,
+          "nf": false,
+          "ct": 1786637480
+        }
+      },
+      "classic": {
+        "name": "雷帝",
+        "color": "#FFCC00"
+      }
+    }
+  ]
+}

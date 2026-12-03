@@ -1,13 +1,16 @@
 # API 参考
 
-实现依据：[扫雷网官方开放 API 文档](https://saolei.wang/page/api)，核对日期 2026-11-11。
-7 个公开 GET 接口均使用 `X-Api-Key`，根地址为 `https://saolei.wang/api/public/v1/`。
+实现依据：[扫雷网官方开放 API 文档](https://saolei.wang/page/api)，核对日期 2026-12-03。
+当前支持 9 个公开数据接口及 8 个用户接口，根地址为 `https://saolei.wang/api/public/v1/`。
+全部请求携带 `X-Api-Key`；用户接口除登录外，还需 `Authorization: Bearer <token>`。
 
 ## 客户端
 
 ```python
-Client(api_key, *, timeout=30.0, min_interval=2.0, download_interval=0.4, transport=None)
-AsyncClient(api_key, *, timeout=30.0, min_interval=2.0, download_interval=0.4, transport=None)
+Client(api_key, *, user_token=None, timeout=30.0, min_interval=2.0,
+       download_interval=0.4, login_interval=6.1, transport=None)
+AsyncClient(api_key, *, user_token=None, timeout=30.0, min_interval=2.0,
+            download_interval=0.4, login_interval=6.1, transport=None)
 ```
 
 HTTP 连接由 [HTTPX](https://www.python-httpx.org/) 管理并复用；
@@ -20,6 +23,8 @@ HTTP 连接由 [HTTPX](https://www.python-httpx.org/) 管理并复用；
 测试可使用 `min_interval=0` 和 `httpx.MockTransport`。
 `download_interval` 为相邻文件下载请求的最小间隔，默认 0.4 秒，独立于数据接口。
 该参数必须为非负有限数；MockTransport 测试可设置为 0。
+`login_interval` 是登录请求之间的额外最小间隔，默认 6.1 秒，必须为非负有限数。
+登录同时受 min_interval 和 login_interval 约束，符合每 IP 每分钟最多 10 次的官方登录限制。
 节流是每实例的；共享 key 的多个实例、进程和服务必须自行协调。
 同一个同步实例可在线程间使用；异步实例仅在一个事件循环内使用。
 
@@ -40,6 +45,9 @@ HTTP 连接由 [HTTPX](https://www.python-httpx.org/) 管理并复用；
 | `video_info(ids)` | 正整数或 1–50 个正整数的序列 | `VideoInfoResponse` |
 | `user_info(ids)` | 正整数或 1–50 个正整数的序列 | `UserInfoResponse` |
 | `user_list(ids)` | 正整数或 1–100 个正整数的序列 | `UserListResponse` |
+| `user_search(keyword, *, limit=10)` | 非空关键词最多 12 字；limit 为 1–20 | `UserSearchResponse` |
+| `ranking(*, view="rank", order=None, cursor=None, size=20, nf=False, area=None)` | 四类榜单；正整数页游标；size 为 20–100 | `RankingResponse` 类型联合 |
+| `iter_rankings(*, view="rank", order=None, cursor=None, nf=False, area=None, max_pages=None)` | 同 ranking，固定每页 20 条；max_pages 为正整数或 None | 同步 / 异步排行榜行迭代器 |
 | `post_info(ids)` | 正整数或 1–50 个正整数的序列 | `PostInfoResponse` |
 | `post_search(keyword, *, cursor=None)` | 1–30 字非空关键词；`cursor` 为非负整数或 `None` | `PostSearchResponse` |
 | `iter_posts(keyword, *, cursor=None, max_pages=None)` | 同 `post_search`；`max_pages` 为正整数或 `None` | `Iterator[Post]` / `AsyncIterator[Post]` |
@@ -62,6 +70,81 @@ HTTP 连接由 [HTTPX](https://www.python-httpx.org/) 管理并复用；
 
 `video_info` 可包含 status=10（待审）和 status=20（已通过）的公开录像；禁用录像不返回。
 用户和录像批量响应不保证与输入 ID 的数量、顺序一致，请按返回对象的 `id` 建立映射。
+
+## 玩家搜索与排行榜
+
+`user_search` 返回 `generated_at`、原搜索词 `keyword`、结果数 `size` 和 `users: list[SearchUser]`。
+用户行包含 `id`、`name`、`english_name`、`area`、`avatar`、`title`。
+姓名支持中文前缀 / 包含匹配和英文名前缀，纯数字关键词按玩家 ID 匹配。
+排序为上榜用户优先、按全国总时间榜名次排列，未上榜用户按 ID 升序；封禁账号不返回。
+头像为原始完整 URL，空串表示无头像。
+
+| view | order | 响应模型 / 行模型 |
+| --- | --- | --- |
+| `rank` | beg/int/exp/sum 与 time/3bvs 组合，如 `sum_time` | `RankResponse` / `RankEntry` |
+| `bv` | `total` / `beg` / `int` / `exp` | `BVResponse` / `BVEntry` |
+| `stnb` | `total` / `beg` / `int` / `exp` | `STNBResponse` / `STNBEntry` |
+| `area` | `activity` / `power` / `players` / `active` / `best` | `AreaResponse` / `AreaEntry` |
+
+默认 order 交由服务端选择（rank=`sum_time`，bv/stnb=`total`，area=`activity`）。
+`nf=True` 只适用于 rank/bv/stnb；地区筛选 `area` 只适用于 rank。
+不支持的参数组合在请求前抛出 `ValueError`，`nf` 必须为布尔值。
+cursor 为从 1 开始的页游标，首次可省略；size 为本批行数，20–100。
+服务端的页锚点固定为 20，放大 size 后直接沿 next_cursor 加 1 可能产生重叠。
+`iter_rankings` 因此固定 size=20，保留 view/order/nf/area，
+按服务端的递增 next_cursor 拉取，直到 has_more=false 或达到 max_pages。
+有更多结果却返回空、重复或倒退游标时抛出 `ResponseError`。
+
+四类响应共有 view/order/cursor/next_cursor/has_more/total/size/generated_at。
+前三类另含 nf；bv/stnb 含 `den: LevelValues`、`total_den`，用于进度条分母。
+RankEntry 的 `scores` 和 `videos` 均为 `RankingColumns`：官方 JSON 使用下划线键，
+如 `beg_time`、`beg_3bvs`，模型导出会保留这些键；videos 的值为录像 ID。
+`delta` 为主榜较昨日的升降值，新进榜可为 None。
+STNBEntry 的 `best` 各级可为空，非空时含 vid/time_ms/nf/ct。
+AreaEntry 包含地区人数、活跃度、power/activity、best_rank、wins_7d/videos_7d 及 best 玩家简卡。
+额外字段按 APIModel 机制保留；classic 接受已有称号对象、字符串或 None。
+
+## 用户身份与用户 API
+
+`Client` / `AsyncClient` 的可选 `user_token` 用于用户接口，亦可通过可读写属性
+`api.user_token` 更新或设为 None。缺少 token 时，用户接口在请求前抛出 `ValueError`。
+公开数据请求及录像下载不附加 Bearer token，API key 始终携带。
+
+| 方法 | 请求 | 返回模型 |
+| --- | --- | --- |
+| `login(username, password)` | POST login，JSON username/password | `LoginResponse` |
+| `me()` | GET me | `MeResponse` |
+| `follow(uid)` | POST follow，JSON uid | `MutationResponse` |
+| `unfollow(uid)` | POST unfollow，JSON uid | `MutationResponse` |
+| `follow_list(*, page=1)` | GET follow_list | `FollowListResponse` |
+| `fan_list(*, page=1)` | GET fan_list | `FollowListResponse` |
+| `messages(*, page=1, type="all", size=15)` | GET messages | `MessagesResponse` |
+| `send_message(to, content)` | POST send_message，JSON to/content | `SendMessageResponse` |
+
+异步客户端的这些方法均使用 await。登录要求非空用户名和密码，保留原始内容，
+密码允许空白字符；密码不会保存在客户端状态。
+成功后 `LoginResponse.token` 自动写入当前客户端，失败时保留原 token。
+响应还含 token_type/expires_in/user，token 有效期 7 天，服务端允许多端 token 并存。
+token 不会出现在模型 repr 中，但显式 model_dump / model_dump_json 会包含原值，便于调用方自行持久化。
+失效或过期按服务端返回 401，调用方重新登录；SDK不自动刷新或重试登录。
+
+MeResponse.user 为 CurrentUser，含 id/username/role/chinese_name/english_name/sex/area、
+avatar_url/military_title/last_login_time/rank、scores/scores_nf/stnb/stnb_nf。
+rank 未上榜时为 None；成绩复用原有 Scores，STNB 各级为 PersonalSTNB 或 None，
+包含 stnb/video_id/time/nf。时间与原接口单位一致，不含 QQ、邮箱和 IP。
+
+关注 / 粉丝列表只对应 token 所属用户，page 为从 1 开始的整数，每页 20 条。
+FollowUser 含姓名、性别、avatar_url/create_time/title/classic，create_time 是关注时间。
+关注与取关均通过 MutationResponse.ok 返回状态，业务上限与黑名单等由服务端检查。
+
+messages 的 type 为 all/system/private/sent，page 从 1 起。
+size 为 15 的整数倍，支持上限 100，默认 15；服务端页锚为 15，SDK不自动迭代消息页。
+Message 的 sender 对应 JSON `from`，recipient 对应 `to`，两者均可为 None。
+is_read/is_system/create_time/content/sent 保留官方值；sent=true 时 is_read 表示对方是否已读。
+content 中的站内链接标记按原样保留，渲染由调用方决定。
+发送私信的 to 必须为正整数，content 必须非空；原文交给服务器，超过 200 字由服务端截断。
+SendMessageResponse 含 ok/id。关注、取关、发信都是真实写操作，服务端的维护模式、频控、
+敏感词和黑名单规则原样生效。超时或 HTTP 错误不会自动重试，避免重复执行。
 
 ## 帖子接口
 
@@ -108,7 +191,9 @@ for post in api.iter_posts("扫雷", max_pages=2):
 | `scoresNf` | `scores_nf` | NF 成绩体系 |
 | `status` | `status` | 录像列表 / 详情共有的审核状态整数，0=已屏蔽、10=待审、20=已通过 |
 | `noRecord` | `no_record` | 运气盘标记；上游未返回时为 `False` |
-| `fileUrl` | `file_url` | 官方已不再返回；兼容旧录像后缀或 `/video/download/` 地址，缺省为 `None` |
+| `hash2` | `hash2` | 文件 SHA256 的末 96 位，历史存量未回填时可为 None |
+| `avatarUrl` | `avatar_url` | 玩家详情 / 简表的完整头像 URL，旧响应缺失时为 None |
+| `fileUrl` | `file_url` | 官方下载地址，兼容字段省略的旧响应，缺省为 `None` |
 | `beg3bvs` / `sum3bvs` 等 | `beg_3bvs` / `sum_3bvs` 等 | 玩家简表的 3BVS 成绩 |
 
 - `StatsResponse`：`generated_at`、`stats: SiteStats`、`max_video_id`、`max_user_id`。
@@ -126,7 +211,8 @@ for post in api.iter_posts("扫雷", max_pages=2):
 `path`、`ioe`、`stnb` 均可为空。`signature` / `file_url` 也接受 `None`。
 其他未知指标仍会在模型和 JSON 导出中保留。
 
-自 v0.4.3 起，官方 API 不再返回 `fileUrl`，录像 ID 就是下载引用。
+v0.4.3 期间存在省略 `fileUrl` 的响应；2026-12-03 的官方文档与实测响应重新提供该字段。
+录像 ID 始终可作为下载引用。
 `VideoInfo.download_reference` 优先返回非空的 `file_url`，否则返回 ID 的十进制字符串，
 可直接传给 `download_videos`。`file_url` 仍兼容旧数据：
 旧版 `https://saolei.wang/videos/YYYY/MM/DD/filename` 归一化为后缀，
@@ -152,7 +238,10 @@ for post in api.iter_posts("扫雷", max_pages=2):
 不转换时间、成绩、负值标志或缺失成绩的服务端占位值。
 官方录像文档给出的 3BVS 公式为 `ROUND(board_3bv * 1e6 / real_time)`，
 其中 `real_time` 单位为毫秒，因此整数 4900 对应 4.900 3BV/s。
-负值表示小盘标志（初级 3BV<10、中高级 3BV<4），不能直接取绝对值后忽略其含义。
+负值表示成绩不被站内承认：no_record=true 表示上传时低于级别下限
+（初级 3BV<2、中级<30、高级<100）的运气盘，全部成绩不参与排行 / 纪录。
+no_record=false 时，3BV 低于有效统计界限（初级<10、中高级<4）也会产生负 3BVS。
+不能直接取绝对值后忽略这些标志。
 模型保留整数，便于和服务端数据精确对照。
 
 `metrics` 使用站内 flop 的统计口径；`path` 按每格 16px 计算。
@@ -231,12 +320,18 @@ except SaoleiError as exc:
 ## 使用边界
 
 官方上限为每合作方 60 次/分钟，建议全量同步低于 30 次/分钟、增量同步每小时一次。
-本包只访问上述 7 个 API 和官方文档提供的录像文件，不使用网页、登录接口或未公开端点。
+本包仅封装官方文档中的 17 个接口和录像文件下载，不抓取站内页面或未公开端点。
+录像目录 / 详情 / 文件的全量、增量或轮询同步仅限持合作 Key 且已向站长报备方式的合作站点，
+普通第三方服务不得批量拉取录像数据。
 下载引用默认取录像 ID，`download_videos` 遵守单实例默认下载间隔；全局额度由调用方协调。
 引用数据请标注 **扫雷网 saolei.wang**；API key 应通过环境变量或应用秘密管理传入。
 
 离线样本位于 `tests/fixtures/`，来自官方文档示例，数据来源为扫雷网。
-真实验证工具为 `tools/verify_live.py`，最多 18 次只读 API 请求，包含玩家筛选、录像 / 帖子分页、
-帖子搜索结束游标和最近录像状态验证。
+真实验证工具为 `tools/verify_live.py`，默认最多 25 次只读 API 请求，验证 9 个公开接口、
+四类排行榜、玩家筛选、分页和搜索结束游标。
 列表中的已屏蔽录像不会传给省略这些录像的详情接口，必要时使用官方示例 ID 验证详情，不执行 ID 扫描。
 增加 `--download-videos` 可额外验证最多 4 次录像文件下载（同步 / 异步各最多 2 个）。
+显式增加 `--user-api` 并设置 SAOLEI_USER_TOKEN 可再执行最多 5 次只读用户 API 请求。
+验证工具不会调用 login/follow/unfollow/send_message；未提供用户 token 时，用户 API 仅通过离线测试验证。
+
+文档样例与实际结构的调查及 fixture 来源见 [调查记录](research/README.md)。

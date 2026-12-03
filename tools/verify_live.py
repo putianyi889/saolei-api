@@ -9,12 +9,13 @@ from itertools import pairwise
 from saolei_api import AsyncClient, Client
 
 
-async def main(*, download_videos: bool = False) -> None:
+async def main(*, download_videos: bool = False, user_api: bool = False) -> None:
     key = os.environ["SAOLEI_API_KEY"]
+    token = os.environ["SAOLEI_USER_TOKEN"] if user_api else None
     downloaded: list[bytes] = []
     references: list[str] = []
     player_id = 1
-    with Client(key) as api:
+    with Client(key, user_token=token) as api:
         stats = api.stats()
         page = api.video_list(player_id=player_id, size=2)
         if not page.items:
@@ -46,12 +47,22 @@ async def main(*, download_videos: bool = False) -> None:
         # A cursor of 1 has no older positive post IDs; verify the null end cursor.
         empty = api.post_search("扫雷", cursor=1)
         assert not empty.items and not empty.has_more and empty.next_cursor is None
+        found = api.user_search("1", limit=1)
+        assert found.users and found.users[0].id == 1
+        for view in ("rank", "bv", "stnb", "area"):
+            ranking = api.ranking(view=view)
+            assert ranking.view == view and ranking.rows and ranking.size == 20
+        if user_api:
+            assert api.me().user.id > 0
+            api.follow_list()
+            api.fan_list()
+            api.messages()
         if download_videos:
             references = [item.download_reference for item in details.items][:2]
             assert references and all(not value.startswith("/") for value in references)
             downloaded = api.download_videos(references)
             assert len(downloaded) == len(references) and all(downloaded)
-    async with AsyncClient(key) as api:
+    async with AsyncClient(key, user_token=token) as api:
         async_stats = await api.stats()
         assert async_stats.max_user_id >= stats.max_user_id
         async_page = await api.video_list(player_id=player_id, size=2)
@@ -60,6 +71,10 @@ async def main(*, download_videos: bool = False) -> None:
         assert async_posts.items and all(post.id in (362, 177) for post in async_posts.items)
         async_searched = [post async for post in api.iter_posts("扫雷", max_pages=2)]
         assert async_searched and all(a.id > b.id for a, b in pairwise(async_searched))
+        assert (await api.user_search("1", limit=1)).users[0].id == 1
+        assert (await api.ranking(view="area")).view == "area"
+        if user_api:
+            assert (await api.me()).user.id > 0
         if download_videos:
             assert await api.download_videos(references) == downloaded
     print(
@@ -73,6 +88,8 @@ async def main(*, download_videos: bool = False) -> None:
                     "user_list",
                     "post_info",
                     "post_search",
+                    "user_search",
+                    "ranking",
                 ],
                 "sync_and_async": True,
                 "pagination_pages": 2,
@@ -80,6 +97,10 @@ async def main(*, download_videos: bool = False) -> None:
                 "post_search_items": len(searched),
                 "async_post_search_items": len(async_searched),
                 "post_search_null_end_cursor": True,
+                "ranking_views_verified": ["rank", "bv", "stnb", "area"],
+                "authenticated_read_checks": user_api,
+                "writes_executed": False,
+                "hash2_values_present": sum(item.hash2 is not None for item in details.items),
                 "list_statuses_observed": sorted(
                     {item.status for item in [*page.items, *recent.items]}
                 ),
@@ -101,4 +122,10 @@ if __name__ == "__main__":
         action="store_true",
         help="Also fetch up to two public recording files with each client (up to four downloads)",
     )
-    asyncio.run(main(download_videos=parser.parse_args().download_videos))
+    parser.add_argument(
+        "--user-api",
+        action="store_true",
+        help="Also check read-only user APIs using SAOLEI_USER_TOKEN; never log in or write",
+    )
+    args = parser.parse_args()
+    asyncio.run(main(download_videos=args.download_videos, user_api=args.user_api))

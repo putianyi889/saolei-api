@@ -1,0 +1,30 @@
+{
+  "view": "area",
+  "order": "activity",
+  "cursor": 1,
+  "nextCursor": 2,
+  "hasMore": true,
+  "total": 35,
+  "size": 20,
+  "generatedAt": 1796328397,
+  "rows": [
+    {
+      "rank": 1,
+      "area": "上海",
+      "players": 629,
+      "active": 43,
+      "power": 2532527,
+      "activity": 8137,
+      "bestRank": 1,
+      "wins7d": 676,
+      "videos7d": 132,
+      "best": {
+        "id": 18290,
+        "name": "鞠泽恩",
+        "englishName": "Ju Ze En",
+        "expTime": 25100,
+        "sumTime": 31020
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@ OFFICIAL_ORIGIN = "https://saolei.wang"
 VIDEO_FILE_BASE_URL = f"{OFFICIAL_ORIGIN}/videos/"
 VIDEO_DOWNLOAD_BASE_URL = f"{OFFICIAL_ORIGIN}/video/download/"
 
-# The official API no longer returns fileUrl; a video ID is the download reference.
+# Video IDs remain stable download references when fileUrl is omitted upstream.
 FileReference = str | int
 
 _SUFFIX_RE = re.compile(r"([0-9]{4})/([0-9]{2})/([0-9]{2})/([A-Za-z0-9][A-Za-z0-9_.-]*)")

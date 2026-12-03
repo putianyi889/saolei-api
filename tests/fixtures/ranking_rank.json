@@ -1,0 +1,48 @@
+{
+  "view": "rank",
+  "order": "sum_time",
+  "nf": false,
+  "cursor": 1,
+  "nextCursor": 2,
+  "hasMore": true,
+  "total": 7383,
+  "size": 20,
+  "generatedAt": 1796328390,
+  "rows": [
+    {
+      "rank": 1,
+      "id": 18290,
+      "name": "鞠泽恩",
+      "englishName": "Ju Ze En",
+      "sex": 1,
+      "title": "总司令",
+      "scores": {
+        "beg_time": 120,
+        "beg_3bvs": 12222,
+        "int_time": 5800,
+        "int_3bvs": 8070,
+        "exp_time": 25100,
+        "exp_3bvs": 6667,
+        "sum_time": 31020,
+        "sum_3bvs": 26959,
+        "act": 22
+      },
+      "videos": {
+        "beg_time": 313045,
+        "beg_3bvs": 317006,
+        "int_time": 223808,
+        "int_3bvs": 312270,
+        "exp_time": 328090,
+        "exp_3bvs": 342577,
+        "sum_time": 0,
+        "sum_3bvs": 0,
+        "act": 0
+      },
+      "delta": 0,
+      "classic": {
+        "name": "雷帝",
+        "color": "#FFCC00"
+      }
+    }
+  ]
+}

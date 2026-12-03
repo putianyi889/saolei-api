@@ -1,3 +1,26 @@
+# saolei-api v0.5.0
+
+Matches the official API documentation checked on 2026-12-03: 9 public data APIs and 8 user APIs.
+
+- Added `user_search`, four typed `ranking` views, and `iter_rankings` with fixed 20-row page anchors.
+- Added `login`, `me`, `follow`, `unfollow`, `follow_list`, `fan_list`, `messages`, and `send_message`
+  for both sync and async clients. Optional `user_token` supports existing sessions; explicit login stores
+  its returned token on the current client. Public requests and downloads do not attach the user token.
+- Login has an additional default 6.1-second interval, combined with ordinary request spacing,
+  for the official 10-login-per-minute IP limit. Multiple clients sharing an IP must coordinate.
+- Added typed profile/STNB, social-list, and message responses. Login token values are omitted from repr;
+  failed writes are never retried, and passwords are not stored for automatic login.
+- Added optional `Video.hash2` and player `avatar_url`, preserving old missing/null values.
+  Current file URLs and all v0.4.3 ID/legacy download-reference behavior remain supported.
+- Added endpoint fixtures, authentication/request/pagination regression tests, updated documentation,
+  and a bounded public live verifier with optional read-only user checks.
+- Documented that bulk recording synchronization is reserved for registered partner sites with partner keys.
+
+User APIs are validated offline with MockTransport. Real login/follow/unfollow/send-message operations
+are not part of the live verifier. Source-document caveats are recorded in `docs/research/README.md`.
+
+Data source: 扫雷网 saolei.wang. This package is a third-party client.
+
 # saolei-api v0.4.3
 
 The official API no longer returns `fileUrl`; the site administrator confirmed that

@@ -1,0 +1,9 @@
+{
+  "token": "ut-test-only",
+  "tokenType": "Bearer",
+  "expiresIn": 604800,
+  "user": {
+    "id": 1,
+    "username": "your-username"
+  }
+}

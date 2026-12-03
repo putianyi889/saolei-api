@@ -1,0 +1,24 @@
+{
+  "messages": [
+    {
+      "id": 789,
+      "content": "你好，想约一场对决。",
+      "isRead": false,
+      "isSystem": false,
+      "createTime": 1795190400,
+      "from": {
+        "id": 123,
+        "chineseName": "张三",
+        "englishName": "Zhang San",
+        "title": "大元帅"
+      },
+      "to": null,
+      "sent": false
+    }
+  ],
+  "hasMore": true,
+  "total": 42,
+  "pageSize": 15,
+  "type": "private",
+  "page": 1
+}

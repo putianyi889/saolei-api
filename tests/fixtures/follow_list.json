@@ -1,0 +1,17 @@
+{
+  "rows": [
+    {
+      "id": 123,
+      "chineseName": "张三",
+      "englishName": "Zhang San",
+      "sex": 1,
+      "avatarUrl": "https://saolei.wang/images/player/123.jpg",
+      "createTime": 1795190400,
+      "title": "大元帅",
+      "classic": null
+    }
+  ],
+  "total": 8,
+  "page": 1,
+  "hasMore": false
+}

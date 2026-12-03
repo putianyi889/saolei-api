@@ -3,8 +3,8 @@
 [![CI](https://github.com/putianyi889/saolei-api/actions/workflows/ci.yml/badge.svg)](https://github.com/putianyi889/saolei-api/actions/workflows/ci.yml)
 
 扫雷网 [saolei.wang](https://saolei.wang/) 官方开放 API 的 Python 客户端。
-完整支持 [官方文档](https://saolei.wang/page/api) 中的 7 个只读接口，
-提供同步 / 异步调用、Pydantic 类型模型、录像与帖子搜索分页、录像文件批量下载和请求节流。
+支持 [官方文档](https://saolei.wang/page/api) 中的 9 个公开数据接口及 8 个用户接口，
+提供同步 / 异步调用、Pydantic 类型模型、用户登录、排行榜分页、录像文件批量下载和请求节流。
 Python 3.11+，包名 `saolei-api`，导入名 `saolei_api`。
 
 ## 安装
@@ -12,13 +12,13 @@ Python 3.11+，包名 `saolei-api`，导入名 `saolei_api`。
 从 [GitHub Release](https://github.com/putianyi889/saolei-api/releases/latest) 安装：
 
 ```sh
-python -m pip install "https://github.com/putianyi889/saolei-api/releases/download/v0.4.3/saolei_api-0.4.3-py3-none-any.whl"
+python -m pip install "https://github.com/putianyi889/saolei-api/releases/download/v0.5.0/saolei_api-0.5.0-py3-none-any.whl"
 ```
 
 也可以从源码安装：
 
 ```sh
-python -m pip install "git+https://github.com/putianyi889/saolei-api.git@v0.4.3"
+python -m pip install "git+https://github.com/putianyi889/saolei-api.git@v0.5.0"
 ```
 
 本项目发布到 GitHub Releases，尚未发布到 PyPI。
@@ -44,7 +44,8 @@ with Client(os.environ["SAOLEI_API_KEY"]) as api:
         print(video.id, video.status, video.real_time, video.three_bvs)
 
     detail = api.video_info(328090).items[0]
-    print(detail.download_reference)  # '328090'，上游已不再返回 fileUrl
+    print(detail.download_reference)  # 官方下载地址；缺失时为 '328090'
+    print(detail.hash2)  # SHA256 末 96 位；历史记录可能为 None
 ```
 
 异步调用：
@@ -76,6 +77,8 @@ asyncio.run(main())
 | `user_list(ids)` | `/api/public/v1/user_list` | `UserListResponse` |
 | `post_info(ids)` | `/api/public/v1/post_info` | `PostInfoResponse` |
 | `post_search(keyword, cursor=None)` | `/api/public/v1/post_search` | `PostSearchResponse` |
+| `user_search(keyword, limit=10)` | `/api/public/v1/user_search` | `UserSearchResponse` |
+| `ranking(view="rank", ...)` | `/api/public/v1/ranking` | 按 view 返回对应排行榜模型 |
 
 `ids` 接受单个正整数或整数序列。录像详情 / 玩家详情 / 帖子查询每次最多 50 个 ID，
 玩家列表最多 100 个；不存在或不可公开的数据以服务端返回为准，不保证每个 ID 都有对应结果。
@@ -84,7 +87,69 @@ asyncio.run(main())
 客户端保留服务端结果；只需已通过录像时可自行筛选 `video.status == 20`。
 `player_id` 为正整数，限制返回指定玩家的录像；省略时不按玩家筛选。
 
+## 玩家搜索与排行榜
+
+```python
+with Client(os.environ["SAOLEI_API_KEY"]) as api:
+    found = api.user_search("张", limit=3)  # 姓名关键词最多 12 字，limit 为 1–20
+    print([(user.id, user.name, user.avatar) for user in found.users])
+
+    board = api.ranking(view="stnb", order="beg")
+    print(board.rows[0].best.beg)
+
+    for row in api.iter_rankings(view="rank", nf=True, max_pages=2):
+        print(row.rank, row.name, row.scores.sum_time)
+```
+
+`view` 支持 `rank` 成绩榜、`bv` 收集榜、`stnb` 榜和 `area` 地区榜。
+`nf=True` 适用于前三类榜；`area="陕西"` 筛选仅适用于 `rank`。
+`ranking` 的 `size` 为 20–100，但服务端的页锚点始终为 20；
+`iter_rankings` 固定每页 20 条以避免放大 `size` 后重叠，异步版本使用 `async for`。
+
+## 用户登录与用户接口
+
+用户接口同时携带 API key 和用户 Bearer token。可从官方 `login` 接口取得 token，
+或在创建客户端时传入已有的 `user_token`：
+
+```python
+with Client(os.environ["SAOLEI_API_KEY"]) as api:
+    login = api.login(os.environ["SAOLEI_USERNAME"], os.environ["SAOLEI_PASSWORD"])
+    print(login.expires_in)  # 604800 秒，7 天；本次登录的 token 自动保存在当前客户端
+    me = api.me().user
+    print(me.chinese_name, me.rank, me.avatar_url)
+```
+
+```python
+with Client(os.environ["SAOLEI_API_KEY"], user_token=os.environ["SAOLEI_USER_TOKEN"]) as api:
+    following = api.follow_list(page=1)
+    fans = api.fan_list(page=1)
+    inbox = api.messages(type="private", page=1, size=15)
+```
+
+| 方法 | 官方接口 | 用途 |
+| --- | --- | --- |
+| `login(username, password)` | `POST /api/public/v1/login` | 获取 token 并设为本客户端登录态 |
+| `me()` | `GET /api/public/v1/me` | 当前用户资料、成绩和 STNB |
+| `follow(uid)` | `POST /api/public/v1/follow` | 以当前用户身份关注玩家 |
+| `unfollow(uid)` | `POST /api/public/v1/unfollow` | 以当前用户身份取消关注 |
+| `follow_list(page=1)` | `GET /api/public/v1/follow_list` | 当前用户的关注列表 |
+| `fan_list(page=1)` | `GET /api/public/v1/fan_list` | 当前用户的粉丝列表 |
+| `messages(page=1, type="all", size=15)` | `GET /api/public/v1/messages` | 收件箱 / 系统 / 私信 / 已发送消息 |
+| `send_message(to, content)` | `POST /api/public/v1/send_message` | 以当前用户身份发送私信 |
+
+同步和异步方法同名，异步请求使用 `await`。token 保存在客户端内存中；
+`api.user_token = None` 可清除本地登录态，过期后由调用方重新登录。
+token 不会附加到公开查询或录像下载请求。`LoginResponse` 的打印表示会隐藏 token，
+显式序列化或读取 `login.token` 仍可取得原值，请使用应用自己的秘密存储。
+关注、取关和发信会产生真实站内操作，业务闸门及频控由官方服务端执行。
+写请求与其他请求一样不会自动重试。
+登录另有 `login_interval=6.1` 秒的默认间隔，对应官方每 IP 每分钟最多 10 次的限制；
+该间隔与普通请求间隔共同生效，多客户端共享 IP 时仍需调用方协调。
+
 ## 分页与增量
+
+按官方最新要求，录像目录 / 详情 / 文件的全量或增量同步仅面向持合作 Key、
+且已向站长报备同步方式的合作站点。普通第三方服务不应批量拉取录像数据。
 
 ```python
 with Client(os.environ["SAOLEI_API_KEY"]) as api:
@@ -126,9 +191,10 @@ with Client(os.environ["SAOLEI_API_KEY"]) as api:
 
 ## 录像文件批量下载
 
-官方 API 已不再返回 `fileUrl`，录像 ID 就是下载引用：
+录像 ID 可直接作为下载引用：
 `download_videos(["328090"])` 直接请求 `https://saolei.wang/video/download/328090`。
-`VideoInfo.download_reference` 返回 `file_url`（若上游仍给出）或录像 ID 的字符串，
+当前官方文档和响应提供 `fileUrl`，`VideoInfo.download_reference` 优先返回 `file_url`，
+字段缺失时返回录像 ID 的字符串。
 `file_url` 本身允许缺失、空字符串或 `None`，不会因为响应格式变化使整批详情解析失败。
 
 `download_videos` 同时兼容旧数据，且只在官方 `https://saolei.wang` 的
@@ -169,6 +235,8 @@ for reference, content in zip(references, files, strict=True):
 
 - 属性使用 snake_case；`3bvs` 对应 `three_bvs`，`board3bv` 对应 `board_3bv`，`noRecord` 对应 `no_record`。
 - `no_record` 为 `true` 表示运气盘（上传时 3BV 低于级别下限，成绩不入排行 / 纪录）；上游未返回该字段时为 `False`。
+- `hash2` 为文件 SHA256 的末 96 位字符串，历史记录未回填时可为 `None`；模型保留服务端原值。
+- 玩家详情 / 简表增加 `avatar_url`，兼容缺失字段的旧响应；搜索结果对应字段名为 `avatar`。
 - `VideoListResponse.next_cursor` 可为 `None`，表示目录或列表已到末页。
 - 保留上游原值：时间戳为 Unix 秒，成绩时间为毫秒，3BVS 为官方整数表示，包含负值标记。
 - `model_dump(by_alias=True)` / `model_dump_json(by_alias=True)` 可恢复官方字段名称；额外字段会保留。
@@ -196,11 +264,13 @@ python -m twine check dist/*
 
 离线测试使用 HTTPX MockTransport，不需要真实 key，不访问网站。
 设置 `SAOLEI_API_KEY` 后，可运行 `python tools/verify_live.py`：
-最多 18 次只读 API 请求，验证全部接口、玩家筛选、录像 / 帖子分页、搜索结束游标和异步访问。CI 不运行真实请求。
+最多 25 次只读 API 请求，验证 9 个公开接口、四类排行榜、分页和异步访问。CI 不运行真实请求。
 增加 `--download-videos` 可同时验证同步 / 异步批量下载，最多再下载 4 个文件。
+设置 `SAOLEI_USER_TOKEN` 并增加 `--user-api`，可再执行最多 5 次只读用户接口检查。
+验证工具不执行登录、关注、取关或发信；这些方法用 MockTransport 离线验证。
 这是纯 Python 项目，无 ESLint 或 Cypress 测试。
 
-推送与包版本一致的标签（如 `v0.4.0`）会运行完整 CI，
+推送与包版本一致的标签（如 `v0.5.0`）会运行完整 CI，
 随后将 wheel、sdist、文档压缩包和 `SHA256SUMS` 发布到 GitHub Release。
 
 ## 数据来源与许可

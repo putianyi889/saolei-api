@@ -1,0 +1,35 @@
+{
+  "view": "bv",
+  "order": "total",
+  "nf": false,
+  "cursor": 1,
+  "nextCursor": 2,
+  "hasMore": true,
+  "total": 10118,
+  "size": 20,
+  "generatedAt": 1796328392,
+  "den": {
+    "beg": 50,
+    "int": 104,
+    "exp": 172
+  },
+  "totalDen": 326,
+  "rows": [
+    {
+      "rank": 1,
+      "id": 19218,
+      "name": "毛涤尘",
+      "englishName": "Mao Di Chen",
+      "sex": 1,
+      "title": "少将",
+      "beg": 45,
+      "int": 92,
+      "exp": 143,
+      "total": 280,
+      "classic": {
+        "name": "雷圣",
+        "color": "#e6db74"
+      }
+    }
+  ]
+}

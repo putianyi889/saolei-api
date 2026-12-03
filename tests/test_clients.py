@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 
 import httpx
 import pytest
@@ -13,50 +12,6 @@ from saolei_api import (
     ResponseError,
     TransportError,
 )
-
-
-class Harness:
-    def __init__(self, asynchronous):
-        self.requests = []
-        self.responses = []
-        self.asynchronous = asynchronous
-        client_class = AsyncClient if asynchronous else Client
-        self.client = client_class(
-            "sk-test-only",
-            min_interval=0,
-            download_interval=0,
-            transport=httpx.MockTransport(self.handle),
-        )
-
-    def handle(self, request):
-        self.requests.append(request)
-        response = self.responses.pop(0)
-        if isinstance(response, Exception):
-            raise response
-        return response
-
-    async def call(self, method, *args, **kwargs):
-        result = getattr(self.client, method)(*args, **kwargs)
-        return await result if inspect.isawaitable(result) else result
-
-    async def videos(self, **kwargs):
-        result = self.client.iter_videos(**kwargs)
-        return [video async for video in result] if self.asynchronous else list(result)
-
-    async def posts(self, keyword, **kwargs):
-        result = self.client.iter_posts(keyword, **kwargs)
-        return [post async for post in result] if self.asynchronous else list(result)
-
-
-@pytest.fixture(params=[False, True], ids=["sync", "async"])
-async def api(request):
-    harness = Harness(request.param)
-    if harness.asynchronous:
-        async with harness.client:
-            yield harness
-    else:
-        with harness.client:
-            yield harness
 
 
 @pytest.mark.parametrize(
@@ -76,14 +31,14 @@ async def test_endpoint_contract(api, payloads, endpoint, kwargs):
     result = await api.call(endpoint, **kwargs)
     assert result.generated_at == payloads[endpoint]["generatedAt"]
     if endpoint == "video_info":
-        assert result.items[0].file_url is None
-        assert result.items[0].download_reference == "328090"
+        assert result.items[0].file_url == "https://saolei.wang/video/download/328090"
+        assert result.items[0].download_reference == result.items[0].file_url
     request = api.requests[0]
     assert str(request.url).split("?")[0] == f"https://saolei.wang/api/public/v1/{endpoint}"
     assert request.method == "GET"
     assert request.headers["X-Api-Key"] == "sk-test-only"
     assert request.headers["Accept"] == "application/json"
-    assert request.headers["User-Agent"] == "saolei-api/0.4.3"
+    assert request.headers["User-Agent"] == "saolei-api/0.5.0"
     if endpoint == "video_list":
         assert dict(request.url.params) == {
             "cursor": "0",
