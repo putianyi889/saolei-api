@@ -1,3 +1,17 @@
+# saolei-api v0.5.1
+
+Follows the official API documentation correction checked on 2026-12-10.
+
+- Corrected `hash2` documentation and model comments: it is the **first** 96 bits of the
+  recording file's SHA256, i.e. `hashlib.sha256(content).hexdigest()[:24]`.
+  The nullable field still preserves the upstream value without transformation.
+- The opt-in `tools/verify_live.py --download-videos` check now compares each non-null
+  `hash2` with the downloaded file's SHA256 prefix and reports the number verified.
+
+There are no endpoint, parameter, or response-model changes in this documentation update.
+
+Data source: 扫雷网 saolei.wang. This package is a third-party client.
+
 # saolei-api v0.5.0
 
 Matches the official API documentation checked on 2026-12-03: 9 public data APIs and 8 user APIs.

@@ -1,6 +1,6 @@
 # API 参考
 
-实现依据：[扫雷网官方开放 API 文档](https://saolei.wang/page/api)，核对日期 2026-12-03。
+实现依据：[扫雷网官方开放 API 文档](https://saolei.wang/page/api)，核对日期 2026-12-10。
 当前支持 9 个公开数据接口及 8 个用户接口，根地址为 `https://saolei.wang/api/public/v1/`。
 全部请求携带 `X-Api-Key`；用户接口除登录外，还需 `Authorization: Bearer <token>`。
 
@@ -191,7 +191,7 @@ for post in api.iter_posts("扫雷", max_pages=2):
 | `scoresNf` | `scores_nf` | NF 成绩体系 |
 | `status` | `status` | 录像列表 / 详情共有的审核状态整数，0=已屏蔽、10=待审、20=已通过 |
 | `noRecord` | `no_record` | 运气盘标记；上游未返回时为 `False` |
-| `hash2` | `hash2` | 文件 SHA256 的末 96 位，历史存量未回填时可为 None |
+| `hash2` | `hash2` | 文件 SHA256 的前 96 位（十六进制摘要前 24 字符），历史存量未回填时可为 None |
 | `avatarUrl` | `avatar_url` | 玩家详情 / 简表的完整头像 URL，旧响应缺失时为 None |
 | `fileUrl` | `file_url` | 官方下载地址，兼容字段省略的旧响应，缺省为 `None` |
 | `beg3bvs` / `sum3bvs` 等 | `beg_3bvs` / `sum_3bvs` 等 | 玩家简表的 3BVS 成绩 |

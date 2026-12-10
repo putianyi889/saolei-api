@@ -38,7 +38,7 @@ async def test_endpoint_contract(api, payloads, endpoint, kwargs):
     assert request.method == "GET"
     assert request.headers["X-Api-Key"] == "sk-test-only"
     assert request.headers["Accept"] == "application/json"
-    assert request.headers["User-Agent"] == "saolei-api/0.5.0"
+    assert request.headers["User-Agent"] == "saolei-api/0.5.1"
     if endpoint == "video_list":
         assert dict(request.url.params) == {
             "cursor": "0",

@@ -12,13 +12,13 @@ Python 3.11+，包名 `saolei-api`，导入名 `saolei_api`。
 从 [GitHub Release](https://github.com/putianyi889/saolei-api/releases/latest) 安装：
 
 ```sh
-python -m pip install "https://github.com/putianyi889/saolei-api/releases/download/v0.5.0/saolei_api-0.5.0-py3-none-any.whl"
+python -m pip install "https://github.com/putianyi889/saolei-api/releases/download/v0.5.1/saolei_api-0.5.1-py3-none-any.whl"
 ```
 
 也可以从源码安装：
 
 ```sh
-python -m pip install "git+https://github.com/putianyi889/saolei-api.git@v0.5.0"
+python -m pip install "git+https://github.com/putianyi889/saolei-api.git@v0.5.1"
 ```
 
 本项目发布到 GitHub Releases，尚未发布到 PyPI。
@@ -45,7 +45,7 @@ with Client(os.environ["SAOLEI_API_KEY"]) as api:
 
     detail = api.video_info(328090).items[0]
     print(detail.download_reference)  # 官方下载地址；缺失时为 '328090'
-    print(detail.hash2)  # SHA256 末 96 位；历史记录可能为 None
+    print(detail.hash2)  # SHA256 前 96 位；历史记录可能为 None
 ```
 
 异步调用：
@@ -235,7 +235,7 @@ for reference, content in zip(references, files, strict=True):
 
 - 属性使用 snake_case；`3bvs` 对应 `three_bvs`，`board3bv` 对应 `board_3bv`，`noRecord` 对应 `no_record`。
 - `no_record` 为 `true` 表示运气盘（上传时 3BV 低于级别下限，成绩不入排行 / 纪录）；上游未返回该字段时为 `False`。
-- `hash2` 为文件 SHA256 的末 96 位字符串，历史记录未回填时可为 `None`；模型保留服务端原值。
+- `hash2` 为文件 SHA256 的前 96 位（`hashlib.sha256(content).hexdigest()[:24]`），历史记录未回填时可为 `None`；模型保留服务端原值。
 - 玩家详情 / 简表增加 `avatar_url`，兼容缺失字段的旧响应；搜索结果对应字段名为 `avatar`。
 - `VideoListResponse.next_cursor` 可为 `None`，表示目录或列表已到末页。
 - 保留上游原值：时间戳为 Unix 秒，成绩时间为毫秒，3BVS 为官方整数表示，包含负值标记。
@@ -265,12 +265,12 @@ python -m twine check dist/*
 离线测试使用 HTTPX MockTransport，不需要真实 key，不访问网站。
 设置 `SAOLEI_API_KEY` 后，可运行 `python tools/verify_live.py`：
 最多 25 次只读 API 请求，验证 9 个公开接口、四类排行榜、分页和异步访问。CI 不运行真实请求。
-增加 `--download-videos` 可同时验证同步 / 异步批量下载，最多再下载 4 个文件。
+增加 `--download-videos` 可同时验证同步 / 异步批量下载，并核对非空 `hash2` 与文件 SHA256 前 96 位，最多再下载 4 个文件。
 设置 `SAOLEI_USER_TOKEN` 并增加 `--user-api`，可再执行最多 5 次只读用户接口检查。
 验证工具不执行登录、关注、取关或发信；这些方法用 MockTransport 离线验证。
 这是纯 Python 项目，无 ESLint 或 Cypress 测试。
 
-推送与包版本一致的标签（如 `v0.5.0`）会运行完整 CI，
+推送与包版本一致的标签（如 `v0.5.1`）会运行完整 CI，
 随后将 wheel、sdist、文档压缩包和 `SHA256SUMS` 发布到 GitHub Release。
 
 ## 数据来源与许可

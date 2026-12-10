@@ -59,7 +59,7 @@ def credential(value: str, name: str) -> str:
 
 def headers(api_key: str) -> dict[str, str]:
     credential(api_key, "api_key")
-    return {"X-Api-Key": api_key, "Accept": "application/json", "User-Agent": "saolei-api/0.5.0"}
+    return {"X-Api-Key": api_key, "Accept": "application/json", "User-Agent": "saolei-api/0.5.1"}
 
 
 def ids_params(ids: int | Sequence[int], limit: int) -> dict[str, str]:

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 from itertools import pairwise
@@ -14,6 +15,7 @@ async def main(*, download_videos: bool = False, user_api: bool = False) -> None
     token = os.environ["SAOLEI_USER_TOKEN"] if user_api else None
     downloaded: list[bytes] = []
     references: list[str] = []
+    hash2_prefixes_verified = 0
     player_id = 1
     with Client(key, user_token=token) as api:
         stats = api.stats()
@@ -58,10 +60,17 @@ async def main(*, download_videos: bool = False, user_api: bool = False) -> None
             api.fan_list()
             api.messages()
         if download_videos:
-            references = [item.download_reference for item in details.items][:2]
+            download_details = details.items[:2]
+            references = [item.download_reference for item in download_details]
             assert references and all(not value.startswith("/") for value in references)
             downloaded = api.download_videos(references)
             assert len(downloaded) == len(references) and all(downloaded)
+            for item, content in zip(download_details, downloaded, strict=True):
+                if item.hash2 is not None:
+                    assert item.hash2 == hashlib.sha256(content).hexdigest()[:24], (
+                        f"SHA256 prefix mismatch for recording {item.id}"
+                    )
+                    hash2_prefixes_verified += 1
     async with AsyncClient(key, user_token=token) as api:
         async_stats = await api.stats()
         assert async_stats.max_user_id >= stats.max_user_id
@@ -101,6 +110,7 @@ async def main(*, download_videos: bool = False, user_api: bool = False) -> None
                 "authenticated_read_checks": user_api,
                 "writes_executed": False,
                 "hash2_values_present": sum(item.hash2 is not None for item in details.items),
+                "hash2_prefixes_verified": hash2_prefixes_verified,
                 "list_statuses_observed": sorted(
                     {item.status for item in [*page.items, *recent.items]}
                 ),

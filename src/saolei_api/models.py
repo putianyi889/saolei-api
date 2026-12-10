@@ -52,7 +52,7 @@ class Video(APIModel):
     version: str
     # Upstream added this after 0.4.0; older responses omit it, so default to False.
     no_record: bool = Field(default=False, alias="noRecord")
-    # Historical rows may omit the SHA256 suffix or return null during backfill.
+    # First 96 bits of SHA256; historical rows may omit it or return null during backfill.
     hash2: str | None = None
 
 
